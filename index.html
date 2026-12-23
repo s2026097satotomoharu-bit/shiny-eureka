@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>やることリスト（期限・重要度つき）</title>
+
+  <!-- ===== 1. 見た目 (CSS) ===== -->
+  <style>
+    /* 全体の基本設定 */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px 16px;
+      background-color: #ffffff;
+      color: #222222; /* 濃いグレー */
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "BIZ UDPGothic", Meiryo, sans-serif;
+      line-height: 1.5;
+    }
+
+    /* スマホでも見やすいように最大幅を480pxにして中央寄せ */
+    .container {
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 16px 0;
+      color: #111111;
+    }
+
+    /* キーボード操作時のフォーカス枠をはっきり表示 */
+    input:focus-visible,
+    select:focus-visible,
+    button:focus-visible {
+      outline: 3px solid #1a56db;
+      outline-offset: 2px;
+    }
+
+    /* 上部の入力エリア */
+    .input-form {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    /* 入力欄と追加ボタンを横並びに */
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .todo-input {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      font-size: 1rem;
+      color: #222222;
+      background-color: #ffffff;
+      border: 1px solid #888888;
+      border-radius: 4px;
+    }
+
+    /* 期限・重要度の入力行 */
+    .option-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .option-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .option-label {
+      font-size: 0.9rem;
+      color: #444444;
+    }
+
+    .todo-date,
+    .todo-priority {
+      padding: 8px 10px;
+      font-size: 0.95rem;
+      color: #222222;
+      background-color: #ffffff;
+      border: 1px solid #888888;
+      border-radius: 4px;
+      min-height: 40px;
+    }
+
+    /* ボタン共通の見た目（押しやすい大きさ） */
+    .btn {
+      padding: 12px 16px;
+      min-height: 44px;
+      font-size: 0.95rem;
+      color: #222222;
+      background-color: #f0f0f0;
+      border: 1px solid #999999;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background-color: #e0e0e0;
+    }
+
+    /* やること一覧 */
+    .todo-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid #cccccc;
+    }
+
+    /* 1行ごとのレイアウト */
+    .todo-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 4px;
+      border-bottom: 1px solid #cccccc;
+    }
+
+    /* チェックボックス（指でも押しやすい大きさ） */
+    .todo-checkbox {
+      width: 24px;
+      height: 24px;
+      margin: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* やることの文字と補足情報を縦に並べる箱 */
+    .todo-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* 重要度ラベルとやること文字を並べる */
+    .todo-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 重要度のバッジ */
+    .priority-badge {
+      font-size: 0.75rem;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 3px;
+      white-space: nowrap;
+      border: 1px solid #666666;
+    }
+
+    /* 高：赤文字・赤い枠線で目立たせる */
+    .priority-high {
+      background-color: #fff0f0;
+      color: #c62828;
+      border-color: #c62828;
+    }
+
+    /* 中：薄いグレー背景に濃い文字 */
+    .priority-medium {
+      background-color: #f0f0f0;
+      color: #333333;
+      border-color: #777777;
+    }
+
+    /* 低：白背景に枠線のみ */
+    .priority-low {
+      background-color: #ffffff;
+      color: #555555;
+      border-color: #aaaaaa;
+    }
+
+    .todo-text {
+      font-size: 1rem;
+      word-break: break-word;
+    }
+
+    /* 期限の文字を赤文字で目立たせる */
+    .todo-due {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #c62828;
+    }
+
+    /* 完了したときの見た目（取り消し線＋グレー） */
+    .todo-item.done .todo-text,
+    .todo-item.done .todo-due {
+      text-decoration: line-through;
+      color: #666666;
+      font-weight: normal;
+    }
+
+    .todo-item.done .priority-badge {
+      background-color: #ffffff;
+      color: #888888;
+      border-color: #cccccc;
+    }
+
+    /* 削除ボタン */
+    .delete-btn {
+      padding: 8px 12px;
+      min-height: 40px;
+      font-size: 0.9rem;
+    }
+
+    /* 0件のときの案内メッセージ */
+    .empty-message {
+      padding: 24px 12px;
+      text-align: center;
+      color: #555555;
+      border-top: 1px solid #cccccc;
+      border-bottom: 1px solid #cccccc;
+      margin: 0;
+    }
+
+    /* 件数表示 */
+    .status-text {
+      margin-top: 16px;
+      font-size: 0.95rem;
+      color: #444444;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== 2. 画面の部品 (HTML) ===== -->
+  <main class="container">
+    <h1>やることリスト</h1>
+
+    <!-- 入力欄・期限・重要度・追加ボタン -->
+    <form id="todo-form" class="input-form">
+      <div class="input-row">
+        <input
+          type="text"
+          id="todo-input"
+          class="todo-input"
+          placeholder="やることを入力"
+          aria-label="やることを入力"
+        >
+        <button type="submit" class="btn">追加</button>
+      </div>
+      <div class="option-row">
+        <div class="option-group">
+          <label for="todo-priority" class="option-label">重要度:</label>
+          <select id="todo-priority" class="todo-priority" aria-label="重要度を選択">
+            <option value="high">高</option>
+            <option value="medium" selected>中</option>
+            <option value="low">低</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label for="todo-date" class="option-label">期限（任意）:</label>
+          <input
+            type="date"
+            id="todo-date"
+            class="todo-date"
+            aria-label="期限の日付"
+          >
+        </div>
+      </div>
+    </form>
+
+    <!-- やること一覧（JavaScriptで中身を作ります） -->
+    <ul id="todo-list" class="todo-list"></ul>
+
+    <!-- 0件のときのメッセージ -->
+    <p id="empty-message" class="empty-message">
+      まだやることがありません。上の欄に入力して追加しましょう。
+    </p>
+
+    <!-- 件数の表示 -->
+    <p id="status-text" class="status-text"></p>
+  </main>
+
+  <!-- ===== 3. 動き (JavaScript) ===== -->
+  <script>
+    // 保存するときの名前
+    const STORAGE_KEY = "simple_todo_list";
+
+    // HTMLの部品を取得する
+    const todoForm = document.getElementById("todo-form");
+    const todoInput = document.getElementById("todo-input");
+    const todoPriority = document.getElementById("todo-priority");
+    const todoDate = document.getElementById("todo-date");
+    const todoList = document.getElementById("todo-list");
+    const emptyMessage = document.getElementById("empty-message");
+    const statusText = document.getElementById("status-text");
+
+    // やることのデータを読み込む（失敗しても止まらないようにする）
+    function loadTodos() {
+      try {
+        const savedData = localStorage.getItem(STORAGE_KEY);
+        if (savedData === null) {
+          return [];
+        }
+        const parsed = JSON.parse(savedData);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+        return [];
+      } catch (error) {
+        return [];
+      }
+    }
+
+    // やることのデータを保存する（失敗しても止まらないようにする）
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+      } catch (error) {
+        // 保存できない環境でもエラーで止めない
+      }
+    }
+
+    // 重要度の英語を日本語の文字に変える関数
+    function getPriorityLabel(priority) {
+      if (priority === "high") {
+        return "高";
+      }
+      if (priority === "low") {
+        return "低";
+      }
+      return "中";
+    }
+
+    // 今のデータを配列で持っておく
+    let todos = loadTodos();
+
+    // 画面全体を描き直す関数
+    function render() {
+      // 一覧をいったん空にする
+      todoList.innerHTML = "";
+
+      // 0件のとき
+      if (todos.length === 0) {
+        todoList.style.display = "none";
+        emptyMessage.style.display = "block";
+        statusText.style.display = "none";
+        return;
+      }
+
+      // 1件以上あるとき
+      todoList.style.display = "block";
+      emptyMessage.style.display = "none";
+      statusText.style.display = "block";
+
+      let remainingCount = 0;
+
+      // 1件ずつ行を作る
+      for (let i = 0; i < todos.length; i++) {
+        const item = todos[i];
+        if (!item.done) {
+          remainingCount++;
+        }
+
+        // 以前保存したデータに重要度がない場合は「中」として扱う
+        const priority = item.priority || "medium";
+
+        const li = document.createElement("li");
+        li.className = "todo-item";
+        if (item.done) {
+          li.classList.add("done");
+        }
+
+        // チェックボックス
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.className = "todo-checkbox";
+        checkbox.checked = item.done;
+        checkbox.setAttribute("aria-label", item.text + " を完了にする");
+        checkbox.addEventListener("change", function () {
+          todos[i].done = checkbox.checked;
+          saveTodos();
+          render();
+        });
+
+        // やることの文字と補足情報を入れる箱
+        const contentDiv = document.createElement("div");
+        contentDiv.className = "todo-content";
+
+        // 重要度バッジとやることの文字を並べる行
+        const titleRow = document.createElement("div");
+        titleRow.className = "todo-title-row";
+
+        const prioritySpan = document.createElement("span");
+        prioritySpan.className = "priority-badge priority-" + priority;
+        prioritySpan.textContent = "重要度: " + getPriorityLabel(priority);
+        titleRow.appendChild(prioritySpan);
+
+        // やることの文字（textContentを使うのでHTMLとして解釈されず安全）
+        const textSpan = document.createElement("span");
+        textSpan.className = "todo-text";
+        textSpan.textContent = item.text;
+        titleRow.appendChild(textSpan);
+
+        contentDiv.appendChild(titleRow);
+
+        // 期限が設定されているときだけ下に表示する
+        if (item.dueDate) {
+          const dueSpan = document.createElement("span");
+          dueSpan.className = "todo-due";
+          dueSpan.textContent = "期限: " + item.dueDate;
+          contentDiv.appendChild(dueSpan);
+        }
+
+        // 削除ボタン
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "btn delete-btn";
+        deleteButton.textContent = "削除";
+        deleteButton.setAttribute("aria-label", item.text + " を削除する");
+        deleteButton.addEventListener("click", function () {
+          todos.splice(i, 1);
+          saveTodos();
+          render();
+        });
+
+        // 1行の中に並べる
+        li.appendChild(checkbox);
+        li.appendChild(contentDiv);
+        li.appendChild(deleteButton);
+        todoList.appendChild(li);
+      }
+
+      // 件数表示を更新
+      statusText.textContent = "残り " + remainingCount + " 件(全部で " + todos.length + " 件)";
+    }
+
+    // 「追加」ボタンまたはEnterキーが押されたときの処理
+    todoForm.addEventListener("submit", function (event) {
+      event.preventDefault(); // ページが再読み込みされるのを防ぐ
+
+      const text = todoInput.value.trim(); // 前後の空白を取り除く
+      if (text === "") {
+        return; // 空欄や空白だけのときは何もしない
+      }
+
+      // 新しいやることを追加（重要度と期限も一緒に保存）
+      todos.push({
+        text: text,
+        priority: todoPriority.value,
+        dueDate: todoDate.value,
+        done: false
+      });
+
+      saveTodos();
+      render();
+
+      // 入力欄を空にし、重要度を「中」に戻してカーソルを戻す
+      todoInput.value = "";
+      todoPriority.value = "medium";
+      todoDate.value = "";
+      todoInput.focus();
+    });
+
+    // 最初に画面を開いたときに一覧を表示する
+    render();
+  </script>
+</body>
+</html>
